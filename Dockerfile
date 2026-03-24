@@ -1,21 +1,24 @@
-FROM python:latest
+FROM python:3.11-slim
 
-ENV PYTHONUNBUFFERED 1
-ENV DJANGO_SETTINGS_MODULE="chapp.settings"
+ENV PYTHONUNBUFFERED=1
+ENV DJANGO_SETTINGS_MODULE=chapp.settings
 
-RUN mkdir /code
 WORKDIR /code
 
-RUN pip install --upgrade pip
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev gcc && \
+    rm -rf /var/lib/apt/lists/*
 
-# Install requirements
-ADD requirements.txt /code/
-RUN pip install -r requirements.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Install debugpy for python debugging in VS code
-RUN pip install debugpy -t /tmp
+COPY . .
 
-ADD . /code/
+RUN python manage.py collectstatic --noinput
 
-# create unprivileged user
-RUN adduser --disabled-password --gecos '' myuser
+RUN useradd -m appuser
+USER appuser
+
+EXPOSE 8000
+
+CMD ["gunicorn", "chapp.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
